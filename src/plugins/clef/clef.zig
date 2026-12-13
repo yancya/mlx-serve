@@ -8,6 +8,7 @@ const tokenizer = @import("../../sdk/tokenizer/tokenizer.zig");
 const transformer = @import("../../engines/mlx/transformer.zig");
 const plugin_config = @import("../../engines/mlx/plugin/config.zig");
 const plugin_driver = @import("../../engines/mlx/plugin/driver.zig");
+const qwen4 = @import("../qwen4_exp/plugin.zig");
 const qwen3_5 = @import("../qwen3_5/plugin.zig");
 const cache_mod = @import("../../engines/mlx/kv/cache.zig");
 const entry_mod = @import("../../engines/mlx/ssm/entry.zig");
@@ -576,6 +577,28 @@ fn geluClosure(res: *mlx.mlx_vector_array, input: mlx.mlx_vector_array, payload:
     return 0;
 }
 
+fn trunkTable(c: *const model.ModelConfig) !*const @import("../../abi/plugin.zig").ModelTable {
+    if (c.hadamard_block != 0) return error.ClefUnsupportedBase;
+    if (c.isQwen4() and c.isMoe()) return &qwen4.table;
+    if (std.mem.startsWith(u8, c.model_type, "qwen3_5") and !c.isMoe()) return &qwen3_5.table;
+    return error.ClefUnsupportedBase;
+}
+
+test "clef: bind the dense Qwen3.5 and Clef 2 Qwen4 MoE trunks only" {
+    var c: model.ModelConfig = .{ .model_type = "qwen3_5" };
+    try std.testing.expect(try trunkTable(&c) == &qwen3_5.table);
+    c.num_experts = 4;
+    try std.testing.expectError(error.ClefUnsupportedBase, trunkTable(&c));
+    // parseConfigLegacy canonicalizes qwen4_moe to qwen4_exp.
+    c.model_type = "qwen4_exp";
+    try std.testing.expect(try trunkTable(&c) == &qwen4.table);
+    c.hadamard_block = 128;
+    try std.testing.expectError(error.ClefUnsupportedBase, trunkTable(&c));
+    c.hadamard_block = 0;
+    c.num_experts = 0;
+    try std.testing.expectError(error.ClefUnsupportedBase, trunkTable(&c));
+}
+
 pub const Engine = struct {
     allocator: Allocator,
     stream: S,
@@ -596,7 +619,7 @@ pub const Engine = struct {
         // The legacy parse alone: Clef's marker keeps the registry's claim off the pack, so the trunk is bound here.
         self.config = try model.parseConfigLegacy(io, a, dir);
         errdefer self.config.deinit(a);
-        if (!std.mem.startsWith(u8, self.config.model_type, "qwen3_5") or self.config.isMoe() or self.config.hadamard_block != 0) return error.ClefUnsupportedBase;
+        const trunk = try trunkTable(&self.config);
         const cfg_path = try std.fmt.allocPrint(a, "{s}/joint_head_config.json", .{dir});
         defer a.free(cfg_path);
         const f = try std.Io.Dir.openFileAbsolute(io, cfg_path, .{});
@@ -623,7 +646,7 @@ pub const Engine = struct {
         self.tok = try tokenizer.loadTokenizer(io, a, dir);
         errdefer self.tok.deinit();
         if (self.tok.definedVocabSize() > self.config.vocab_size) return error.ClefVocabMismatch;
-        self.config.plugin = try plugin_config.bindTable(io, a, dir, &qwen3_5.table) orelse return error.ClefUnsupportedBase;
+        self.config.plugin = try plugin_config.bindTable(io, a, dir, trunk) orelse return error.ClefUnsupportedBase;
         // The vision tower's tensors (the plugin never reads them).
         self.weights = model.Weights.init(a);
         errdefer self.weights.deinit();

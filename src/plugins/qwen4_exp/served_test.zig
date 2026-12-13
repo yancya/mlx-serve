@@ -167,6 +167,12 @@ test "qwen4_exp served: the plugin claims the pack and the engine config is the 
     cfg.plugin = null;
     try testing.expectEqualDeep(lcfg, cfg);
     try testing.expect(p.served.plugin != null and p.served.qwen4Trunk().?.qwen4_mtp != null);
+    // Clef 2 gathers lexical rows from the served shell's borrowed output projection.
+    const trunk = p.served.qwen4Trunk().?;
+    try testing.expect(p.served.lm_head_w.ctx != null);
+    try testing.expectEqual(trunk.lm_head_w.ctx, p.served.lm_head_w.ctx);
+    try testing.expectEqual(trunk.lm_head_s.ctx, p.served.lm_head_s.ctx);
+    try testing.expectEqual(trunk.lm_head_b.ctx, p.served.lm_head_b.ctx);
     // load.zig compiles nothing on a served shell, and every test here forwards through shells like this one.
     const x = &p.served;
     try testing.expect(x.compiled_gdn_gate == null and x.compiled_moe_routing == null and x.compiled_gelu == null);

@@ -1197,7 +1197,6 @@ fn loadTensors(io: std.Io, a: std.mem.Allocator, config: *ModelConfig, model_dir
     const has_head = if (b.table.spec) |sp| sp.head != null else false;
     const trunk = (caps.dflash_capture or caps.prefill_mask or has_head) and adoptTrunkWeights(&xfm, b.table, m);
     if (trunk) try adoptRotations(&xfm, b.table, m);
-    intree.lendTrunk(&xfm);
     xfm.dense_attn_proj = @import("../load/init.zig").denseAttnProj(&xfm.config, xfm.config.num_experts > 0, &res.weights);
     // The measured MTP cost surfaces fingerprint the trunk's projections, read off the pack's tensors as loaded.
     if (trunk) {
@@ -1223,6 +1222,8 @@ fn loadTensors(io: std.Io, a: std.mem.Allocator, config: *ModelConfig, model_dir
     bound.* = .{ .table = b.table, .model = m, .drafters = caps.dflash_capture and trunk, .trunk = trunk, .dist_peer = dist_peer };
     bind(bound, &b.parsed);
     xfm.plugin = bound;
+    // lendTrunk resolves the inner Qwen4 model through the installed binding.
+    intree.lendTrunk(&xfm);
     log.info("[plugin] {s} serves {s} ({d} layers)\n", .{ b.table.name.slice(), config.model_type, config.num_hidden_layers });
     return xfm;
 }

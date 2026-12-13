@@ -1,5 +1,5 @@
-//! Clef's claims, caps and bills, MLX-free: a qwen3_5 pack told from a chat model by `joint_head_config.json` (a
-//! marker claim outranks qwen3_5's type claim), the decision route, the weights resident.
+//! Clef's claims, caps and bills, MLX-free: a decision pack told from a chat model by `joint_head_config.json` (a
+//! marker claim outranks the trunk's type claim), the decision route, the weights resident.
 
 const abi = @import("../../abi/media.zig");
 const bill = @import("../../sdk/media/bill.zig");

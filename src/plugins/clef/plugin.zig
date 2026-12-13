@@ -1,4 +1,4 @@
-//! Cloudflare Clef joint schema decisions on the media table: `POST /v1/decisions` through a qwen3_5 trunk (with its
+//! Cloudflare Clef joint schema decisions on the media table: `POST /v1/decisions` through a qwen3_5 or Qwen4 MoE trunk (with its
 //! Qwen3-VL tower when the pack has one) and the joint head; images ride the body. One request at a time.
 
 const std = @import("std");
